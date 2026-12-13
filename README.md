@@ -57,10 +57,10 @@ the requirements.
 | Order books over REST (public) / WebSocket (API key) | REST verified live; WebSocket tested against a local fake server only |
 | Live tennis scores (Kalshi Live Data) with freshness checks | Verified live; CDN `Age` header captured, out-of-order responses rejected |
 | Shared strategy framework (Opportunity, evaluator, risk, allocator, diagnostics) | Unit- and integration-tested; run live 2026-11-02 |
-| Strategy A/C `tennis_model` (statistical mispricing, all match stages) | Paper mode; run live, no qualifying opportunity yet |
+| Strategy A/C `tennis_model` (statistical mispricing, all match stages) | Observe mode since 2026-11-20 (was paper); no edge over the market since Nov 9 |
 | Strategy B `cross_market` (verified settlement relationships, multi-leg) | Paper mode for tennis pairs; generic relationships unit-tested only |
 | Strategy D `market_making` | **Research simulation only** (pessimistic fill model); never paper capital |
-| Baselines: `late_match` (original rules), `price_threshold`, market-implied benchmark | `late_match` observe mode; `price_threshold` off by default; benchmark in model evaluation |
+| Baselines: `late_match` (original rules), `price_threshold`, market-implied benchmark | `late_match` paper mode since 2026-11-20 (passed the evidence gate); `price_threshold` observe; benchmark in model evaluation |
 | Per-strategy shadow ledgers + evidence-based strategy lifecycle | Unit-tested; run live |
 | Paper broker: book-walking fills, exact fees, partial fills, basket unwinds, settlement | Unit-tested with hand-checked numbers |
 | Event-driven replay with chronological settlement | Tested (capital-recycling scenario) and run on the recorded database |
@@ -137,9 +137,9 @@ Each strategy has a `mode` in `config/settings.toml`:
 
 | Strategy | What it does | Default | Status of the evidence |
 | --- | --- | --- | --- |
-| `tennis_model` (A/C) | Buys a tennis contract when the Markov model's **conservative** probability beats the full executable cost by `min_edge` after fees. Works at any configured stage: `early` (first set), `mid`, `late` (a player within 3 games of winning). `prematch` is always *unsupported*: the only pre-match information is the market price itself, which cannot prove the market wrong. Requires a pre-match price prior by default; other categories are reported as unsupported ("no independent probability model"). | `paper` | Unvalidated: model calibration vs market not yet measurable (see Results) |
+| `tennis_model` (A/C) | Buys a tennis contract when the Markov model's **conservative** probability beats the full executable cost by `min_edge` after fees. Works at any configured stage: `early` (first set), `mid`, `late` (a player within 3 games of winning). `prematch` is always *unsupported*: the only pre-match information is the market price itself, which cannot prove the market wrong. Requires a pre-match price prior by default; other categories are reported as unsupported ("no independent probability model"). | `observe` | Picks won as often as the ask implied since Nov 9 (see Results) |
 | `cross_market` (B) | Buys baskets whose combined payoff is fixed by **verifiable** settlement rules: tennis pairs (after the first ball), `mutually_exclusive` NO-baskets (pays ≥ N−1), exhaustive bracket YES-baskets (strict coverage check, no integer-outcome assumption), threshold ladders. Requires the mispricing to persist (2 scans, 2 s), includes fees for every leg, budgets legging risk, executes least-liquid leg first and unwinds excess legs into the bid. Never recorded as risk-free. | `paper` | No opportunity observed so far |
-| `late_match` (baseline 2) | The original late-match favourite rules, unchanged, for comparison | `observe` | Price-only version lost money historically |
+| `late_match` (baseline 2) | The original late-match favourite rules, unchanged, for comparison | `paper` | Passed the evidence gate 2026-11-20 (68 trades); price-only favourites lost money historically |
 | `price_threshold` (baseline 1) | Buy the favourite when its ask is in a band; no model, not edge-gated | `off` | Lost money historically (see Results) |
 | market-implied benchmark (baseline 3) | Market mid used as a probability forecast; every model is scored against it | always on in evaluation | – |
 | `market_making` (D) | Hypothetical one-tick-improved quotes on wide markets; simulated maker fills only when the market trades **through** the quote; maker fee always charged; inventory limits; adverse selection measured. **Cannot** be set to `paper`. | `observe` (research) | Insufficient data; fill model is deliberately pessimistic |
@@ -724,7 +724,7 @@ Each strategy's status (`kalshi-trader strategies`, Strategies tab):
 | --- | --- |
 | `experimental` | New, or its rules changed (version or config hash); no evidence |
 | `collecting_data` | Observe mode, accumulating forward shadow-ledger results |
-| `ready_for_paper` | Forward evidence meets every requirement; an operator *may* set `mode = "paper"` (never automatic) |
+| `ready_for_paper` | Forward evidence meets every requirement; an operator *may* set `mode = "paper"` (never automatic). `mode` is not part of the version tag, so the evidence carries over |
 | `paper_trading` | `mode = "paper"`; sized at `risk.unvalidated_size_multiplier` (0.25 in the shipped config, the cautious setting) until validated |
 | `paused` | Paused by an operator (persists) |
 | `rejected` | Forward evidence significantly negative; main-account entries blocked until the rules change |
@@ -1125,14 +1125,169 @@ about 2 days, stopping the bot.
 - **Cost:** quotes that lived under a second are no longer recorded. Fill-delay checks at 2 s
   and 5 s are still meaningful. Sub-second ones are not.
 - Recording settings are not part of any strategy's version tag.
-- **New `market_data.snapshot_retention_days = 14`:** recorded order books older than 14 days
-  are deleted in small batches during housekeeping (10,000 rows every 2 s).
-  - SQLite reuses the freed space, so once deletion starts (around Nov 16, when the Nov 2 data
-    turns 14 days old) the database stops growing. It will stay at about its current 101 GB.
-    It won't shrink: `VACUUM` would need about as much free space again.
+- **New `market_data.snapshot_retention_days`:** recorded order books older than this are
+  deleted in small batches during housekeeping (10,000 rows every 2 s). SQLite reuses the
+  freed space, so the file levels off instead of growing.
+  - It was first 14 days, then 3 the same day. At about 0.8 GB a day after the throttle, 3
+    days levels off around 2–3 GB (about 6 GB on busy days). The file never shrinks on its
+    own, so the busiest stretch sets its size.
   - Trades, shadow ledgers, evidence, model predictions and score snapshots are not touched.
-  - Replays and fill-delay checks can then only use the last 14 days of books. Older trades
-    appear in the fill-delay report under `no_recorded_book`.
+  - Replays and fill-delay checks can only use the last 3 days of books. Older trades appear
+    in the fill-delay report under `no_recorded_book`.
+- **One-off cleanup (operator, bot stopped, done 2026-11-13):** every order book recorded
+  before the throttle deploy (11:56 UTC) was removed. In-place attempts did not work: a single
+  `DELETE`, then a drop-and-rebuild, wrote through the write-ahead log at about 35 MB/s and
+  nearly filled the disk. Both were stopped before committing, so nothing changed, but they
+  left an oversized `-wal` file.
+  - What worked was copying every table into a new file, keeping only order books from after
+    the cutoff. Row counts were checked for every table, the integrity check passed, and the
+    new file replaced the old one, whose side files were deleted with it.
+  - It took about 2 minutes. The database went from 132.7 GB (including the inflated log) to
+    2.6 GB, and disk free from 47 GB to 172 GB.
+  - The main account (peak $1,248.20), all 253 main trades and every shadow ledger came
+    through unchanged. `/api/health` now answers in 0.06 s. This
+  includes the Nov 8–13 every-change WebSocket recordings, the only sub-second book data.
+  Those days' fills can no longer be re-checked at fine resolution. The README's earlier
+  fill-delay results stand as recorded.
+- **Health page fix:** `/api/health` counted every snapshot row on each call, which took about
+  20 s at 239M rows. With the dashboard open, those slow calls used up the database connection
+  pool ("QueuePool limit … reached" at 03:53 UTC-8). The two snapshot counts are now estimated
+  from the id range (shown as "≈") and return instantly.
+- **Deployed 11:56 UTC:** about 22 book rows a second (was about 340) from the same WebSocket
+  traffic. Over one minute the table grew by exactly the rows written: nothing is older than
+  14 days yet, so automatic deletion starts around Nov 15–16.
+
+**Review 2026-12-12 (dashboard API ~16:00 UTC; no code or settings changed):** the 11-20
+changes (`tennis_model` → observe, `late_match` → paper) were never deployed. The server still
+runs the old config. Main account $1,199.84 (peak $1,251.90). "Post" means opened after the
+11-20 decision (20:30 UTC), so it is true out-of-sample for that decision.
+
+| Ledger | Post trades | Post P&L | Wins | Ask |
+| --- | ---: | ---: | ---: | ---: |
+| main (all `tennis_model`) | 364 | −$37.11 | 185 | 187.2 |
+| `tennis_model`, shadow | 371 | −$125.41 | 192 | 192.7 |
+| `late_match`, shadow | 68 | +$108.01 | 64 | 59.1 |
+| `tennis_model_itf_women` | 127 | +$25.40 | 70 | 68.0 |
+| `price_threshold` | 1,638 | −$139.00 | 1,528 | 1,526.6 |
+
+- **`late_match` held up out of sample:** +$1.59 per trade, the same as before the decision
+  (+$1.57). z = 1.8 on wins vs ask, and event bootstrap P(mean ≤ 0) = 0.01. Over all 136
+  trades it won 94.9% (Wilson 95% CI 89.8–97.5%). Break-even after fees is 87.9%. Positive on
+  30 of 36 days, largest drawdown $31. On the 44 trades with a recorded book, a 1–5 s fill
+  delay kept 76–93% of the P&L. Its 7 losses cost $13–23 each against wins of about $1–3.
+- **`itf_women` regressed to noise** (+$0.20 per trade post, was +$2.11). `tennis_model`
+  matched the ask exactly, and calibration still finds "no evidence the model adds information
+  beyond the market price".
+- **Recommendation:** deploy the 11-20 config. Keep every strategy paper-only until
+  `late_match` has main-account fills. The 68 post trades are one pre-registered test passing
+  at p ≈ 0.04, and ITF/Challenger books are thin.
+
+**Review 2026-11-20 (dashboard API about 20:30 UTC; first common window for the 11-13 batch):**
+from the 11-13 peak reset ($1,248.20) the main account is at $1,243.32. All figures below are
+trades opened since the batch deploy (2026-11-13 11:56 UTC), about 7 days, settled shadow trades
+unless marked main. "Ask" is the number of wins the entry prices implied.
+
+| Ledger | Trades | P&L | Wins | Ask | Model |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| main account | 172 | −$5.97 | 82 | 84.3 | 113.8 |
+| `tennis_model` | 175 | −$15.87 | 85 | 87.0 | 116.9 |
+| `price_threshold` (no-model control) | 747 | −$145.73 | 694 | 698.1 | – |
+| `late_match` | 28 | +$51.11 | 27 | 24.4 | 26.8 |
+| `tennis_model_itf_women` | 60 | +$138.29 | 34 | 30.0 | 40.3 |
+| `tennis_model_itf_men` | 99 | −$104.99 | 42 | 48.3 | 65.4 |
+| `tennis_model_mid_only` | 110 | −$149.93 | 47 | 51.3 | 70.1 |
+| `tennis_model_comeback` | 31 | −$82.41 | 8 | 9.4 | 15.1 |
+
+- **The tennis model has no edge over the market.** Since Nov 9 its picks have won exactly as
+  often as the ask implied, while it keeps predicting about 37% more wins. Every one of the 18
+  tennis variants is within noise of the ask, including the shrink-to-mid variants, so the
+  model is not recoverable by a setting. With no edge, fees are a sure loss.
+- **`late_match` passed the evidence gate** (status `ready_for_paper`): 68 trades over 18 days,
+  65 wins where the ask implied 59.3 (z = 2.1), +$106.59 after fees, max drawdown 3%, positive
+  on 16 of the 18 days. It is the original pre-registered rule, running since Nov 2, not a
+  slice picked from results. Caveats: z = 2.1 among about 22 running strategies is weak on its
+  own, and its payoff is lopsided (wins of $1–3.50, the 3 losses −$15 to −$19), so a few more
+  losses would erase most of the margin. Fills late in a match are the least checked part.
+- **`itf_women` also passed** (69 trades since 11-11, +$165.99, 39 wins where the ask implied
+  33.1, z = 1.6), but it is a slice picked from data, and its mirror `itf_men` lost about as
+  much in the same week. That pattern is also what pure noise produces. Not promoted.
+- **Bug fixed: `mode` was part of the version tag.** Switching a strategy between `observe` and
+  `paper` changed its config hash, which reset its evidence. The registry code meant to keep
+  evidence across a mode change never ran, and promoting a `ready_for_paper` strategy would
+  have thrown its evidence away. The hash now pins `mode` to `"observe"`. Every observe
+  strategy keeps its exact tag (all 20 checked against the live dashboard). The two `paper`
+  strategies get new tags once: `tennis_model` (329 trades, unvalidated, failing on drawdown
+  28.5% and p = 0.106; its trades stay in the database) and `cross_market` (6 trades).
+- **Changes:** `tennis_model` paper → observe (shadow ledger and variants keep running);
+  `late_match` observe → paper. It is validated, so the main account sizes it at full Kelly
+  0.10 within the 2% per-trade cap (about $25 maximum loss per trade). If its evidence fails
+  again it drops to the 0.25 multiplier on its own. If it reaches a 10% drawdown on the main
+  account, put it back to observe rather than resetting.
+
+**Bitcoin 15-minute markets test 2026-11-20 (offline, real Kalshi data; no code or settings
+changed):** are Kalshi's crypto markets easier to beat than tennis? `KXBTC15M` asks whether
+bitcoin (CF Benchmarks index) ends a 15-minute window at or above its starting price. It is
+Kalshi's busiest crypto series: median 3.5 million contracts per market and a 1¢ spread.
+Data: 2,858 of the last 3,000 settled markets (Oct 20 – Nov 21; 142 skipped after rate
+limits), public 1-minute candles. Rule: at 14, 10, 5, 2 or 1 minute before close, buy the
+favourite or the underdog at the ask, hold to settlement, taker fee 0.07·P·(1−P). First 70%
+in-sample, last 30% (from Nov 11 14:45 UTC) out-of-sample.
+
+- **The prices are right.** Over all 25,356 entry points the side bought won 50.0% of the time
+  at an average price of 50.4¢: −1.4¢ per contract after fees. Out-of-sample, 26 of 31
+  (minute × price band) cells lost money, and no cell's win rate differed from its price by
+  more than 2.1 standard errors before fees, about what 31 tries produce by chance.
+- **In-sample winners did not repeat:** 1 minute before close at 50–70¢ made +7.6¢ in-sample,
+  +0.5¢ out-of-sample; 10 minutes at 10–30¢ +2.7¢ then −0.5¢; 5 minutes at 30–50¢ +2.8¢ then
+  −3.6¢.
+- **The fee is the real hurdle.** At 50¢ the taker fee is 1.75¢, more than the 1¢ spread, so a
+  taker needs to win 1.75 points more often than the price says just to break even. Resting
+  (maker) orders pay a quarter of that fee, but risk being filled mainly when the price is about to
+  move against them.
+- **Not built:** a crypto strategy would need its own independent price model (spot, futures
+  and volatility feeds faster than the market makers'). Nothing here suggests such an edge is
+  available to this bot. Favourites at 90¢ or more lost in 6 of the 7 out-of-sample cells:
+  they win often, but each loss costs more than many small wins (the same lesson as
+  `price_threshold`).
+
+**Other Kalshi categories 2026-11-20 (offline, real Kalshi data; no code or settings
+changed):** does any category look easier than tennis, politics in particular? Published
+work (Bürgi, Deng and Whelan, "Makers and Takers: The Economics of the Kalshi Prediction
+Market", GWU working paper 2026-001; 46,282 contracts, 2021 to April 2025) finds a
+favourite–longshot bias: contracts at 10¢ or less lose over 60% after fees, contracts above
+70¢ earn small but significant positive returns. The bias is weaker in politics and
+entertainment, and weaker in 2025.
+
+Test: 2,714 settled markets from 69 high-volume series (up to 120 per series, at least 1,000
+contracts traded; Sep 13 – Nov 21, which is all the public settled endpoint returns). The
+price is each daily candle's closing quote over the last 10 days before close, at least 1 h
+before, spread ≤ 10¢. Buy YES at the ask or NO at 1 − bid and hold, taker fee included.
+Confidence intervals resample whole events.
+
+| Category | ≤ 10¢ (ROI) | 70–90¢ (¢/contract) | 90–97¢ | 97–99¢ |
+| --- | ---: | ---: | ---: | ---: |
+| Political (40 series) | −96% | +8.7 [+0.5, +15.5] | +4.4 [+3.2, +5.2] | +1.2 |
+| Economics | −64% | +6.9 (16 events) | +0.9 | +1.4 (16 events) |
+| Weather | −41% | +1.9 | −0.5 | +1.0 |
+| Mentions | −72% | −6.0 | −0.1 | +1.8 |
+| Sports (NFL, NBA, MLB, college football) | −83% | −0.8 | +5.8 (19 events) | – |
+| Entertainment / science | −45% / −46% | −1.8 / +3.9 | −1.1 / −0.2 | +0.8 / −0.7 |
+
+- **Longshots lose everywhere,** which supports `tennis_model.min_price`. Nothing priced 1–10¢
+  came close to break-even in any category.
+- **The political favourite profit is one election night.** 1,779 of the 2,185 political
+  prices at 70¢ or more were on markets settled with the Nov 3 midterms. Those races move
+  together, so resampling by event overstates the evidence. Upsets show the tail: Mississippi
+  and South Carolina Senate favourites at 72–91¢ went to zero. The other 406 prices cover 44
+  events, 309 of them one Nobel Peace Prize event. In the 97–99¢ band nothing lost, so its
+  narrow interval only reflects price variation. With 183 events and no losses, the true loss
+  rate could still be 1.6%, above the 1.2% a 98.7¢ contract can afford after fees.
+- **Weather is the only category with many independent events** (about 200 city-days here)
+  and an outside forecast (NWS, weather models). Its prices were calibrated within noise in
+  every band, so a weather strategy would need a better forecast than the market already has.
+- **Not built.** Next cheap test, if wanted: the same favourite rule on older elections from
+  Kalshi's historical-markets endpoint (2022, 2024, 2025), to see whether one election
+  night's result repeats across cycles.
 
 **Early-exit experiment review 2026-11-07:** verified through the live dashboard API that
 `tennis_model_edge_exit` was already running alongside the other strategies, in `observe`

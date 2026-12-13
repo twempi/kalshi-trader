@@ -277,10 +277,18 @@ class Repository:
             return s.scalars(stmt).first()
 
     def snapshot_counts(self) -> dict[str, int]:
+        """Row counts for the health page. The snapshot tables are estimated from their id
+        range: COUNT(*) scans every row (about 20 s at 240M rows). Each min/max is its own
+        query because SQLite only answers a lone min() or max() from the index."""
+
+        def id_span(column: Any) -> int:
+            low, high = s.scalar(select(func.min(column))), s.scalar(select(func.max(column)))
+            return 0 if low is None or high is None else high - low + 1
+
         with self.db.session() as s:
             return {
-                "market_snapshots": s.scalar(select(func.count(MarketSnapshotRow.id))) or 0,
-                "score_snapshots": s.scalar(select(func.count(ScoreSnapshotRow.id))) or 0,
+                "market_snapshots": id_span(MarketSnapshotRow.id),
+                "score_snapshots": id_span(ScoreSnapshotRow.id),
                 "markets": s.scalar(select(func.count(MarketRow.ticker))) or 0,
                 "events": s.scalar(select(func.count(EventRow.event_ticker))) or 0,
             }

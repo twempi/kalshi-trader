@@ -582,3 +582,15 @@ def test_max_model_gap_skips_large_model_market_disagreements() -> None:
     plain = TennisModelStrategy(TennisModelStrategySettings(), FeeSettings())
     explicit = TennisModelStrategy(TennisModelStrategySettings(max_model_gap=None), FeeSettings())
     assert plain.version_tag == explicit.version_tag
+
+
+def test_mode_switch_keeps_version_tag() -> None:
+    """Promoting observe -> paper must keep the evidence; observe tags match the old formula."""
+    import hashlib
+
+    observe = TennisModelStrategy(TennisModelStrategySettings(mode="observe"), FeeSettings())
+    paper = TennisModelStrategy(TennisModelStrategySettings(mode="paper"), FeeSettings())
+    assert observe.version_tag == paper.version_tag
+    dump = TennisModelStrategySettings(mode="observe").model_dump(mode="json", exclude_none=True)
+    old = hashlib.blake2b(json.dumps(dump, sort_keys=True).encode(), digest_size=8).hexdigest()
+    assert observe.config_hash == old

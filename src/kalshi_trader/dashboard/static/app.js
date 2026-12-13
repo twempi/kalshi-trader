@@ -610,8 +610,8 @@
     );
     const c = h.counts || {};
     $("health-kpis").replaceChildren(
-      tile("Market snapshots", (c.market_snapshots || 0).toLocaleString(), "recorded order-book states"),
-      tile("Score snapshots", (c.score_snapshots || 0).toLocaleString(), "recorded live score states"),
+      tile("Market snapshots", "≈ " + (c.market_snapshots || 0).toLocaleString(), "recorded order-book states"),
+      tile("Score snapshots", "≈ " + (c.score_snapshots || 0).toLocaleString(), "recorded live score states"),
       tile("Markets tracked (all time)", (c.markets || 0).toLocaleString(), `${(c.events || 0).toLocaleString()} matches`),
       tile("Open simulated trades", String(c.open_trades || 0), ""),
     );

@@ -129,6 +129,9 @@ class Strategy:
     def config_hash(self) -> str:
         # exclude_none: adding an optional setting, left unset, must not reset the evidence
         settings = self.settings.model_dump(mode="json", exclude_none=True)
+        # mode is not a rule: observe <-> paper keeps the evidence (StrategyRegistry.sync).
+        # Pinned to "observe" rather than dropped so observe strategies keep their old hash.
+        settings["mode"] = "observe"
         raw = json.dumps(settings, sort_keys=True, default=str)
         return hashlib.blake2b(raw.encode(), digest_size=8).hexdigest()
 

@@ -27,7 +27,7 @@ rest_poll_interval_s = 3.0      # REST order-book polling when the WebSocket is 
 recorded_depth_levels = 5
 snapshot_heartbeat_s = 60
 snapshot_min_interval_s = 1.0   # 2026-11-13: every WebSocket book change was a row (~340/s, ~12 GB/day, disk 95% full); now at most 1/s per market, latest state kept
-snapshot_retention_days = 14   # 2026-11-13: delete recorded books older than 14 days so the database stops growing (disk 95% full); trades, evidence and score snapshots are kept
+snapshot_retention_days = 3    # delete recorded books older than this so the database stops growing (~2-3 GB at 1/s); 14 -> 3 on 2026-11-13 with a one-off cleanup; trades, evidence and score snapshots are kept
 status_refresh_interval_s = 30
 
 [tennis]
@@ -66,7 +66,7 @@ entry_cooldown_s = 30.0
 # Nothing can place a real order in any mode.
 
 [strategies.tennis_model]        # A/C: statistical mispricing with the tennis Markov model
-mode = "paper"
+mode = "observe"                 # 2026-11-20: off the main account (was paper); since 11-13 its picks won 85 times where the ask implied 87 and the model 117, so fees are a sure loss
 stages = ["early", "mid", "late"]   # "prematch" is always reported unsupported (no independent prior)
 tours = []                           # empty = all; e.g. ["ATP", "WTA"]
 min_price = 0.20                    # below 20¢ the model overrates underdogs and fees+spread exceed ~10% of the price
@@ -161,7 +161,7 @@ min_persistence_scans = 2
 max_units = 50
 
 [strategies.late_match]          # Baseline 2: the original late-match rules, unchanged
-mode = "observe"
+mode = "paper"                   # 2026-11-20: promoted (was observe); passed the evidence gate: 65 of 68 shadow trades won where the ask implied 59.3, +$106.59
 min_price = 0.80
 max_price = 0.97
 min_model_prob = 0.90
