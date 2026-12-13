@@ -109,6 +109,8 @@ class MarketMakingSimulator:
     def on_cycle(self, ctx: ScanContext) -> None:
         s = self.settings
         for ticker, market in ctx.markets.items():
+            if market.category == "polymarket":  # poly_cross legs: not Kalshi markets
+                continue
             book = ctx.books.get(ticker)
             state = self.markets.get(ticker)
             if book is None or not market.tradable:

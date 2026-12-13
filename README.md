@@ -60,6 +60,7 @@ the requirements.
 | Strategy A/C `tennis_model` (statistical mispricing, all match stages) | Observe mode since 2026-11-20 (was paper); no edge over the market since Nov 9 |
 | Strategy B `cross_market` (verified settlement relationships, multi-leg) | Paper mode for tennis pairs; generic relationships unit-tested only |
 | Strategy D `market_making` | **Research simulation only** (pessimistic fill model); never paper capital |
+| `poly_cross` (Kalshi + Polymarket same-event baskets) | Added 2026-12-12, `mode = "off"`; unit/pipeline-tested; live smoke check of discovery, both venues' books, the Polymarket WebSocket and resolution lookup passed; never forward-tested |
 | Baselines: `late_match` (original rules), `price_threshold`, market-implied benchmark | `late_match` paper mode since 2026-11-20 (passed the evidence gate); `price_threshold` observe; benchmark in model evaluation |
 | Per-strategy shadow ledgers + evidence-based strategy lifecycle | Unit-tested; run live |
 | Paper broker: book-walking fills, exact fees, partial fills, basket unwinds, settlement | Unit-tested with hand-checked numbers |
@@ -105,12 +106,12 @@ the requirements.
 | `src/kalshi_trader/core/registry.py` | Strategy lifecycle and evidence requirements |
 | `src/kalshi_trader/core/diagnostics.py` | Per-strategy outcome/reason counts and the opportunity log |
 | `src/kalshi_trader/core/tennis_tracker.py` | Tennis state shared by live and replay: freshness, regression guard, priors, estimates |
-| `src/kalshi_trader/strategies/` | `stat_mispricing.py` (A/C), `cross_market.py` (B), `market_making.py` (D), `late_match.py`, `price_threshold.py` |
+| `src/kalshi_trader/strategies/` | `stat_mispricing.py` (A/C), `cross_market.py` (B), `market_making.py` (D), `late_match.py`, `price_threshold.py`, `poly_cross.py` (Kalshi ↔ Polymarket pairs) |
 | `src/kalshi_trader/risk/manager.py` | Market/portfolio checks, exposure caps, risk budget, persistent safety state |
 | `src/kalshi_trader/execution/` | Fee formula, fill simulation, paper broker (main + shadow accounts) |
 | `src/kalshi_trader/backtesting/` | Replay (event-driven), historical price-only backtest, metrics, significance |
 | `src/kalshi_trader/research/` | Event/time splits, model evaluation vs market, probability calibration fit, sensitivity analysis |
-| `src/kalshi_trader/market_data/` | Tennis + generic discovery, order books, recorder, pre-match capture |
+| `src/kalshi_trader/market_data/` | Tennis + generic discovery, order books, recorder, pre-match capture, `polymarket.py` (public Polymarket CLOB books and resolution, read-only) |
 | `src/kalshi_trader/api/`, `tennis/`, `models/` | Kalshi clients and schemas, tennis scoring and parsing, Markov model (unchanged design) |
 | `src/kalshi_trader/engine.py` | Async loops, task supervision/restart, settlement monitor |
 | `src/kalshi_trader/dashboard/` | FastAPI app and static front end (no external CDNs) |
@@ -142,6 +143,7 @@ Each strategy has a `mode` in `config/settings.toml`:
 | `late_match` (baseline 2) | The original late-match favourite rules, unchanged, for comparison | `paper` | Passed the evidence gate 2026-11-20 (68 trades); price-only favourites lost money historically |
 | `price_threshold` (baseline 1) | Buy the favourite when its ask is in a band; no model, not edge-gated | `off` | Lost money historically (see Results) |
 | market-implied benchmark (baseline 3) | Market mid used as a probability forecast; every model is scored against it | always on in evaluation | – |
+| `poly_cross` | The same binary event listed on Kalshi and Polymarket (`config/pairs.toml`): buys Kalshi YES + the Polymarket side that pays on Kalshi NO, or the reverse, when the two best asks plus **both** venues' taker fees are below $1 by `min_edge`. Kalshi asks come from its bids (YES ask = 1 − NO bid); Polymarket books stream over its public WebSocket (REST fallback). Runs as a two-leg basket through the shared evaluator (guaranteed payout 1, legging risk budgeted); the Polymarket leg settles from Polymarket's own resolution. Only pairs with a hand-verified `resolution_note` trade: the venues can still settle differently (3 of 177 settled Fed/CPI pairs did in a 2024–26 study). | `off` | No forward evidence |
 | `market_making` (D) | Hypothetical one-tick-improved quotes on wide markets; simulated maker fills only when the market trades **through** the quote; maker fee always charged; inventory limits; adverse selection measured. **Cannot** be set to `paper`. | `observe` (research) | Insufficient data; fill model is deliberately pessimistic |
 
 Change modes in `config/settings.toml` or from the environment, e.g.
@@ -179,6 +181,20 @@ A data-collection batch added on 2026-11-13 is grouped in `config/settings.toml`
 With this many variants, the best one will look good by luck. A winner should be confirmed on a
 later, separate window before you promote it by copying its settings into
 `[strategies.tennis_model]`.
+
+**`poly_cross`** ships `off`. To collect evidence, set `mode = "observe"` in
+`[strategies.poly_cross]` (or `KT_STRATEGIES__POLY_CROSS__MODE=observe`): the engine then opens a
+public Polymarket WebSocket for the enabled pairs' YES tokens, discovers their Kalshi series,
+and trades the strategy's shadow ledger only. Pairs live in `config/pairs.toml`; a pair only
+trades with `enabled = true` and a `resolution_note` saying what was checked in both venues'
+rules, and changing the set of enabled pairs changes the version tag (evidence restarts). Fee
+knobs: `kalshi_fee_rounding` (`cent`, the conservative default for accounts held through an
+FCM, or `centicent` for direct members; paper fills always use cents) and `poly_fee_rate`
+(Polymarket's `rate × C × p × (1 − p)`; 0.01 for the paired markets on 2026-12-12). Check a
+fresh set of pairs with `nix develop -c uv run python scripts/poly_cross_smoke.py out.txt`
+(public endpoints only). Limits: replay cannot run it (Polymarket books are not recorded), the
+fees are those of the international Polymarket CLOB (Polymarket US is unverified), and real
+execution on Polymarket is not possible from this code base.
 
 ```bash
 uv run kalshi-trader strategies                      # modes, statuses, evidence
@@ -877,6 +893,7 @@ None is required. Scraping sites in breach of their terms is deliberately not do
 | `tennis_model`, shadow ledger (full size) | 57 | +$75.11 | 16% return on capital deployed; calibration-null p = 0.14 (not significant) |
 | `cross_market`, main | 2 baskets | +$0.02 | two tennis-pair baskets, +1¢ each after fees |
 | `late_match`, shadow | 5 | −$10.81 | 4 small wins and one −$19.24 loss (average entry 89¢) |
+| `poly_cross`, shadow | – | – | added 2026-12-12; not forward-tested yet |
 
 - Contracts bought under 20¢ (21 of the 57) lost 18% of their cost; trades at 20¢ or more made
   money. This is why `tennis_model.min_price` is now 0.20. The calibration table then also
@@ -1156,6 +1173,29 @@ about 2 days, stopping the bot.
 - **Deployed 11:56 UTC:** about 22 book rows a second (was about 340) from the same WebSocket
   traffic. Over one minute the table grew by exactly the rows written: nothing is older than
   14 days yet, so automatic deletion starts around Nov 15–16.
+
+**`poly_cross` added 2026-12-12 (new strategy, `mode = "off"`; no other settings changed):**
+a Kalshi ↔ Polymarket pair strategy (see [Strategies](#strategies-and-operating-modes)).
+Pairs were seeded from github.com/wtcan/pm-arbitrage-public (155 verified Fed/CPI pairs,
+Nov 2024–Nov 2026; 3 of 177 settled pairs paid differently across venues) and re-discovered
+live: 12 enabled pairs (the 10 buckets of the Jan and Mar 2027 FOMC meetings, Dec 2026 CPI MoM
+≥0.3% and YoY ≤3.2%) plus one disabled pair whose wording was not read. Both venues' rules
+were read for each enabled pair (Kalshi API rules plus the FEDDECISION/CPI/YOYCPI contract
+PDFs, Polymarket descriptions): same statistic, period, release and source. Known edge cases are
+in each `resolution_note` (Fed moves that are not multiples of 25 bp, a cancelled or moved
+meeting, a delayed CPI release). Polymarket had no January 2027 CPI markets yet. Polymarket's
+live fee schedule for these markets is `rate 0.01` (the study's 2026 data had 0.05).
+
+- **Live smoke check** (`data/smoke/poly_cross_smoke_2026-12-12.txt`, ~08:00 UTC Dec 13,
+  public endpoints only): all 12 pairs found open on both venues with matching ids; books
+  0.15–0.21 s apart. No pair cleared `min_edge` = 1¢: the best net edges were +0.55¢ (Kalshi
+  NO 98¢ + Polymarket YES 1.3¢ on the Jan 2027 "hike >25 bp" bucket, 7,683 contracts) and
+  +0.02¢ (Mar 2027 same bucket); the liquid buckets had gross gaps of 0 to −3¢ before fees
+  of 1.5–2¢. The Polymarket WebSocket delivered all 12 books (0 invalid messages) and the CLOB
+  resolution of the settled Dec 2026 "hike 25 bp" market (yes) matched Kalshi's.
+- **Engine run** (45 s, throwaway database, `observe`): the 12 Kalshi markets were discovered
+  and every pair was logged as filtered with its reason. No trade, so the paper fill and
+  settlement path is covered by tests only.
 
 **Review 2026-12-12 (dashboard API ~16:00 UTC; no code or settings changed):** the 11-20
 changes (`tennis_model` → observe, `late_match` → paper) were never deployed. The server still

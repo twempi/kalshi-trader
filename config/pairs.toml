@@ -1,0 +1,159 @@
+# poly_cross pairs: one Kalshi market and one Polymarket market on the same binary outcome.
+#
+#   kalshi_ticker      Kalshi market (its series is discovered with GET /events?with_nested_markets)
+#   poly_market_id     Polymarket Gamma market id (for people; the code uses the ids below)
+#   poly_condition_id  Polymarket condition id (CLOB market); its book appears as "PM-<id>"
+#   poly_yes_token / poly_no_token   CLOB token ids (only the YES book is streamed; NO mirrors it)
+#   poly_yes_equals    "yes": Polymarket YES pays exactly when Kalshi YES does; "no": when Kalshi NO does
+#   enabled            only enabled pairs are traded, and each needs a resolution_note
+#   resolution_note    what was checked in BOTH venues' rules (statistic, period, source, edge cases)
+#
+# Resolution risk is the main risk: in the 2024-26 study this file was seeded from
+# (github.com/wtcan/pm-arbitrage-public, 155 verified Fed/CPI pairs) 3 of 177 settled pairs paid
+# differently. That data is historical: every id below was re-fetched from Gamma on 2026-12-12 and
+# every Kalshi ticker was seen open on the Kalshi API that day. Polymarket listed no January 2027
+# CPI markets yet, so only the December 2026 print is paired.
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27JAN-C26"
+poly_market_id = "3215010"
+poly_question = "Will the Fed decrease interest rates by 50+ bps after the January 2027 meeting?"
+poly_condition_id = "0xfd0fb47daa40f79ed1bd8a0645d028c4583391b70860e4447f93b3b9fe797865"
+poly_yes_token = "45053521911672808043600263178798111402897730682087979734684574823004307023433"
+poly_no_token = "54892629532396715672060844552184409083592827625930470370999146720346626910259"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Jan 2027; Kalshi January 27, 2027, Polymarket statement for the January 26-27, 2027 meeting) and bucket (cut of more than 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27JAN-C25"
+poly_market_id = "3215011"
+poly_question = "Will the Fed decrease interest rates by 25 bps after the January 2027 meeting?"
+poly_condition_id = "0x0bbe79a986a3f84ea82ebe714159fcfaa488f80df878599e2cd9297ea57ee60f"
+poly_yes_token = "55531205670373260499988385930313327116586167390725681551489621136380793885916"
+poly_no_token = "109592678904810057002493483716660995296395997473352977641574408716547799045975"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Jan 2027; Kalshi January 27, 2027, Polymarket statement for the January 26-27, 2027 meeting) and bucket (cut of exactly 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27JAN-H0"
+poly_market_id = "3215012"
+poly_question = "Will there be no change in Fed interest rates after the January 2027 meeting?"
+poly_condition_id = "0xf6e7c89ec4b5d3c887ed9b70dfbcac9392e287367783ce475d32e8c16ed9f61c"
+poly_yes_token = "63563009510989471204377539732457086916124654411092982704760023438039220215330"
+poly_no_token = "36342864926284644003283595741257595655709757799681943153551982143131732331338"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Jan 2027; Kalshi January 27, 2027, Polymarket statement for the January 26-27, 2027 meeting) and bucket (no change). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27JAN-H25"
+poly_market_id = "3215013"
+poly_question = "Will the Fed increase interest rates by 25 bps after the January 2027 meeting?"
+poly_condition_id = "0x50642b28be893e8752649e9ae6d687558fc5dcfeeecd10713cf59ef6ea0edce4"
+poly_yes_token = "58421987972100586826330616250690474504359298033602990223828098109695719571344"
+poly_no_token = "63396423986062034636625373404202970920080078602349826866595954726582462497358"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Jan 2027; Kalshi January 27, 2027, Polymarket statement for the January 26-27, 2027 meeting) and bucket (hike of exactly 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27JAN-H26"
+poly_market_id = "3215014"
+poly_question = "Will the Fed increase interest rates by 50+ bps after the January 2027 meeting?"
+poly_condition_id = "0x21cd6160d9de634104b719d50afa4a8ebfa3d0cd10609bf752c77b66f7bbd6a7"
+poly_yes_token = "42452047366442275682382090045397807109079755041679563479952649068752467853296"
+poly_no_token = "98510419442387454895805766707264980500719881328500989992133076060209252362108"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Jan 2027; Kalshi January 27, 2027, Polymarket statement for the January 26-27, 2027 meeting) and bucket (hike of more than 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27MAR-C26"
+poly_market_id = "6322989"
+poly_question = "Will the Fed decrease interest rates by 50+ bps after the March 2027 meeting?"
+poly_condition_id = "0x7bb48add7156e9b385622245a0a6f6e816d34e746ca76a99b07e25b73b416aa6"
+poly_yes_token = "72612704312923885299068186217617859425932305660495725868557341241641879185967"
+poly_no_token = "57215896395961892590587881975134811480859693216952469706292999050590981348372"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Mar 2027; Kalshi March 17, 2027, Polymarket statement for the March 16-17, 2027 meeting) and bucket (cut of more than 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27MAR-C25"
+poly_market_id = "6322990"
+poly_question = "Will the Fed decrease interest rates by 25 bps after the March 2027 meeting?"
+poly_condition_id = "0x8139036a2e0b369bc65e1f85c7857e22b0b9345964f1fa225b772a82f555c0b5"
+poly_yes_token = "19781804393258198177641863164505049882400842598385213026395188425100058155396"
+poly_no_token = "11336635539871747467148539685152593565839196415939703623965568848361386577805"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Mar 2027; Kalshi March 17, 2027, Polymarket statement for the March 16-17, 2027 meeting) and bucket (cut of exactly 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27MAR-H0"
+poly_market_id = "6322991"
+poly_question = "Will there be no change in Fed interest rates after the March 2027 meeting?"
+poly_condition_id = "0x473aa7f3b03f4bcb2fec9481ab6116e25e0a2cfbfb6781c01386e611427efc92"
+poly_yes_token = "67062128334253757212001792228718415922525358311513927326764955603971264172359"
+poly_no_token = "113632544866231057356048233837512000263768875531086989204540934044594660329258"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Mar 2027; Kalshi March 17, 2027, Polymarket statement for the March 16-17, 2027 meeting) and bucket (no change). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27MAR-H25"
+poly_market_id = "6322992"
+poly_question = "Will the Fed increase interest rates by 25 bps after the March 2027 meeting?"
+poly_condition_id = "0xb1a8312921fde446e0a20c3c0a4f84add9b481e9ea720a638205fe3ebc94f581"
+poly_yes_token = "13476507927314734838219675133168494984211470927473653618849401778599658635351"
+poly_no_token = "20996872123961974315291024251166350940077268037972925067606735810553302287674"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Mar 2027; Kalshi March 17, 2027, Polymarket statement for the March 16-17, 2027 meeting) and bucket (hike of exactly 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXFEDDECISION-27MAR-H26"
+poly_market_id = "6322993"
+poly_question = "Will the Fed increase interest rates by 50+ bps after the March 2027 meeting?"
+poly_condition_id = "0x68c657018c77e98e182e92faf4c6d28a4bff2cf603a9ba8bf94f2a03c26d05e7"
+poly_yes_token = "115114969196966667519205977980706789734017669094663501947524890722319165940471"
+poly_no_token = "72719512702146948917166941117602868237654475832723885454417735349758982054411"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same FOMC meeting (Mar 2027; Kalshi March 17, 2027, Polymarket statement for the March 16-17, 2027 meeting) and bucket (hike of more than 25 bp). Kalshi FEDDECISION terms: FOMC change to the target federal funds range, source Federal Reserve; Polymarket: change of the range's upper bound vs. before the meeting, source the FOMC statement (federalreserve.gov). A range move shifts both bounds, so the statistic is the same. Edge cases that could pay differently: a move that is not a multiple of 25 bp (Polymarket rounds it up to the next 25 bp bracket; Kalshi has no rounding rule); a meeting cancelled or moved off its date (Kalshi pays 'maintains rate' at once; Polymarket waits for a statement until the next meeting, then 'No change'). Verified 2026-12-12 from both APIs' rules text and FEDDECISION.pdf."
+
+[[pairs]]
+kalshi_ticker = "KXCPI-26DEC-T0.2"
+poly_market_id = "7729381"
+poly_question = "Will December 2026 CPI MoM be 0.3% or higher?"
+poly_condition_id = "0x0240a34b48081dfed57f634f2b9e94b53f008000000000000000000000000800"
+poly_yes_token = "1018830923548700482108146121560637570341576746005200965713299928620608784384"
+poly_no_token = "1018830923548700482108146121560637570341576746005200965713299928620608784385"
+poly_yes_equals = "yes"
+enabled = true
+resolution_note = "Same statistic: the one-month percent change in the seasonally adjusted CPI-U, BLS CPI release for December 2026 (scheduled 2027-01-13 08:30 ET), one decimal, revisions after release ignored. Kalshi KXCPI-26DEC-T0.2 'Above 0.2%' equals Polymarket 'Will December 2026 CPI MoM be 0.3% or higher?' at one decimal, so poly_yes_equals = yes. Kalshi terms CPI.pdf; Polymarket rules + resolutionSource bls.gov. Edge case: a delayed release (Kalshi extends expiry during a shutdown; Polymarket waits until the next scheduled CPI release, then uses the latest available month). Verified 2026-12-12."
+
+[[pairs]]
+kalshi_ticker = "KXCPIYOY-26DEC-T3.2"
+poly_market_id = "7726285"
+poly_question = "Will December 2026 CPI YoY be 3.2% or lower?"
+poly_condition_id = "0x02bf693e6c8265017309a96001b3dcd213008000000000000000000000000000"
+poly_yes_token = "1242819852849679264391810509548127479954505975651660408980542481855567364096"
+poly_no_token = "1242819852849679264391810509548127479954505975651660408980542481855567364097"
+poly_yes_equals = "no"
+enabled = true
+resolution_note = "Same statistic: the 12-month percent change in CPI-U before seasonal adjustment, BLS CPI release for December 2026 (scheduled 2027-01-13 08:30 ET), one decimal, revisions after release ignored. Kalshi KXCPIYOY-26DEC-T3.2 'Above 3.2%' is the complement of Polymarket 'Will December 2026 CPI YoY be 3.2% or lower?' at one decimal, so poly_yes_equals = no. Kalshi terms YOYCPI.pdf; Polymarket rules + resolutionSource bls.gov. Edge case: a delayed release (Kalshi extends expiry during a shutdown; Polymarket waits until the next scheduled CPI release, then uses the latest available month). Verified 2026-12-12."
+
+[[pairs]]
+kalshi_ticker = "KXCPIYOY-26DEC-T4.2"
+poly_market_id = "7726296"
+poly_question = "Will December 2026 CPI YoY be 4.3% or higher?"
+poly_condition_id = "0x02bf693e6c8265017309a96001b3dcd213008000000000000000000000000b00"
+poly_yes_token = "1242819852849679264391810509548127479954505975651660408980542481855567366912"
+poly_no_token = "1242819852849679264391810509548127479954505975651660408980542481855567366913"
+poly_yes_equals = "yes"
+enabled = false
+# Not hand-verified: same YoY rules as KXCPIYOY-26DEC-T3.2, but this bucket's wording was not read. Enable only with a resolution_note.
+resolution_note = ""

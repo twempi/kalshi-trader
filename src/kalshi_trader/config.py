@@ -290,6 +290,29 @@ class CrossMarketStrategySettings(StrategySettingsBase):
     max_units: int = 50
 
 
+class PolyCrossStrategySettings(StrategySettingsBase):
+    """Kalshi <-> Polymarket two-leg baskets on the same event (see strategies/poly_cross.py)."""
+
+    mode: StrategyMode = "off"
+    min_edge: Money = Decimal("0.01")  # $ per pair unit after both venues' fees
+    max_spread: Money = Decimal("0.05")  # per leg, on the side bought
+    # Relative to the project root. A string, so the version tag is the same on every machine.
+    pairs_path: str = "config/pairs.toml"
+    # Kalshi debit rounding in the entry gate: "cent" = $0.01 (accounts held through an FCM,
+    # the conservative default), "centicent" = $0.0001 (direct members). Paper fills always
+    # use cents.
+    kalshi_fee_rounding: Literal["cent", "centicent"] = "cent"
+    # Polymarket taker fee = rate * C * p * (1 - p). Unverified for Polymarket US.
+    poly_fee_rate: Money = Decimal("0.01")
+    series_tickers: list[str] = Field(default_factory=list)  # empty = every enabled pair
+    refresh_interval_s: float = 300.0  # Kalshi discovery of the paired markets
+    poly_rest_poll_interval_s: float = 5.0  # REST books while the Polymarket WebSocket is down
+    max_book_age_s: float = 10.0
+    min_persistence_s: float = 2.0
+    min_persistence_scans: int = 2
+    max_units: int = 50
+
+
 class MarketMakingStrategySettings(StrategySettingsBase):
     """Strategy D: RESEARCH ONLY. Hypothetical quotes and conservative simulated maker fills.
 
@@ -324,6 +347,7 @@ class StrategiesSettings(BaseModel):
         default_factory=PriceThresholdStrategySettings
     )
     cross_market: CrossMarketStrategySettings = Field(default_factory=CrossMarketStrategySettings)
+    poly_cross: PolyCrossStrategySettings = Field(default_factory=PolyCrossStrategySettings)
     market_making: MarketMakingStrategySettings = Field(
         default_factory=MarketMakingStrategySettings
     )

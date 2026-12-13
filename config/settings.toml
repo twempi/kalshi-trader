@@ -160,6 +160,21 @@ min_persistence_s = 2
 min_persistence_scans = 2
 max_units = 50
 
+[strategies.poly_cross]          # Kalshi + Polymarket two-leg baskets on the same event (paper fills only)
+mode = "off"                     # 2026-12-12: new; "observe" to start forward evidence on its shadow ledger. Opens a public Polymarket WebSocket
+pairs_path = "config/pairs.toml" # pair table; only enabled pairs with a verified resolution_note trade
+min_edge = 0.01                  # $/pair unit after both venues' fees; same bar as cross_market (not fitted: no forward data yet)
+max_spread = 0.05                # per leg on the side bought; equal to risk.max_spread
+kalshi_fee_rounding = "cent"     # Kalshi debit rounded up to $0.01 (FCM accounts, conservative); "centicent" = direct members
+poly_fee_rate = 0.01             # Polymarket taker fee = rate*C*p*(1-p); 0.01 is the live Gamma feeSchedule of the paired Fed/CPI markets on 2026-12-12. Polymarket US fees unverified
+series_tickers = []              # empty = every enabled pair; e.g. ["KXFEDDECISION"] to trade only the Fed pairs
+refresh_interval_s = 300         # Kalshi discovery of the paired series
+poly_rest_poll_interval_s = 5    # REST refresh of Polymarket books not updated over the WebSocket for this long
+max_book_age_s = 10              # both legs' books must be younger than this (= risk.max_market_data_age_s)
+min_persistence_s = 2            # a gap must last 2 s and 2 scans before it is a candidate, as in cross_market
+min_persistence_scans = 2
+max_units = 50                   # pair units per basket, as in cross_market
+
 [strategies.late_match]          # Baseline 2: the original late-match rules, unchanged
 mode = "paper"                   # 2026-11-20: promoted (was observe); passed the evidence gate: 65 of 68 shadow trades won where the ask implied 59.3, +$106.59
 min_price = 0.80

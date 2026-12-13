@@ -1,0 +1,67 @@
+poly_cross smoke check 2026-12-13T07:59:13+00:00
+pairs file config/pairs.toml: 12 enabled pairs
+fees: Kalshi taker 0.07 (rounding cent), Polymarket rate 0.01
+
+[1] Kalshi discovery ['KXCPI', 'KXCPIYOY', 'KXFEDDECISION']: 33 open events, 409 markets
+    KXCPI-26DEC: CPI in December
+    KXCPIYOY-26DEC: CPI YoY in December
+    KXFEDDECISION-27JAN: Fed decision in Jan 2027?
+    KXFEDDECISION-27MAR: Fed decision in Mar 2027?
+
+[2] Polymarket Gamma
+    KXFEDDECISION-27JAN-C26 gamma 3215010 open fee_rate=0.01 ids_match=True | Will the Fed decrease interest rates by 50+ bps after the January 2027 meeting?
+    KXFEDDECISION-27JAN-C25 gamma 3215011 open fee_rate=0.01 ids_match=True | Will the Fed decrease interest rates by 25 bps after the January 2027 meeting?
+    KXFEDDECISION-27JAN-H0 gamma 3215012 open fee_rate=0.01 ids_match=True | Will there be no change in Fed interest rates after the January 2027 meeting?
+    KXFEDDECISION-27JAN-H25 gamma 3215013 open fee_rate=0.01 ids_match=True | Will the Fed increase interest rates by 25 bps after the January 2027 meeting?
+    KXFEDDECISION-27JAN-H26 gamma 3215014 open fee_rate=0.01 ids_match=True | Will the Fed increase interest rates by 50+ bps after the January 2027 meeting?
+    KXFEDDECISION-27MAR-C26 gamma 6322989 open fee_rate=0.01 ids_match=True | Will the Fed decrease interest rates by 50+ bps after the March 2027 meeting?
+    KXFEDDECISION-27MAR-C25 gamma 6322990 open fee_rate=0.01 ids_match=True | Will the Fed decrease interest rates by 25 bps after the March 2027 meeting?
+    KXFEDDECISION-27MAR-H0 gamma 6322991 open fee_rate=0.01 ids_match=True | Will there be no change in Fed interest rates after the March 2027 meeting?
+    KXFEDDECISION-27MAR-H25 gamma 6322992 open fee_rate=0.01 ids_match=True | Will the Fed increase interest rates by 25 bps after the March 2027 meeting?
+    KXFEDDECISION-27MAR-H26 gamma 6322993 open fee_rate=0.01 ids_match=True | Will the Fed increase interest rates by 50+ bps after the March 2027 meeting?
+    KXCPI-26DEC-T0.2       gamma 7729381 open fee_rate=0.01 ids_match=True | Will December 2026 CPI MoM be 0.3% or higher?
+    KXCPIYOY-26DEC-T3.2    gamma 7726285 open fee_rate=0.01 ids_match=True | Will December 2026 CPI YoY be 3.2% or lower?
+    resolved on both venues: 12/12
+
+[3] Books (REST) and gaps; size = contracts at both best asks
+  KXFEDDECISION-27JAN-C26 <-> PM-0xfd0fb47da... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.21s apart)
+    K yes ask 0.0100 + P no  ask 0.995 | size 288709 | gross -0.005 | fees K 0.00069 + P 0.00005 | net -0.00574 (below min_edge)
+  KXFEDDECISION-27JAN-C25 <-> PM-0x0bbe79a98... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.17s apart)
+    K yes ask 0.0100 + P no  ask 0.994 | size 200843 | gross -0.004 | fees K 0.00069 + P 0.00006 | net -0.00475 (below min_edge)
+  KXFEDDECISION-27JAN-H0 <-> PM-0xf6e7c89ec... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.16s apart)
+    K yes ask 0.2600 + P no  ask 0.77 | size 13939 | gross -0.030 | fees K 0.01347 + P 0.00177 | net -0.04524 (below min_edge)
+    K no  ask 0.7600 + P yes ask 0.24 | size 28 | gross +0.000 | fees K 0.01286 + P 0.00182 | net -0.01468 (below min_edge)
+  KXFEDDECISION-27JAN-H25 <-> PM-0x50642b28b... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.16s apart)
+    K yes ask 0.7400 + P no  ask 0.26 | size 45449 | gross +0.000 | fees K 0.01347 + P 0.00192 | net -0.01539 (below min_edge)
+    K no  ask 0.2700 + P yes ask 0.75 | size 3887 | gross -0.020 | fees K 0.01380 + P 0.00188 | net -0.03567 (below min_edge)
+  KXFEDDECISION-27JAN-H26 <-> PM-0x21cd6160d... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.19s apart)
+    K yes ask 0.0300 + P no  ask 0.988 | size 872 | gross -0.018 | fees K 0.00204 + P 0.00012 | net -0.02016 (below min_edge)
+    K no  ask 0.9800 + P yes ask 0.013 | size 7683 | gross +0.007 | fees K 0.00137 + P 0.00013 | net +0.00550 (below min_edge)
+  KXFEDDECISION-27MAR-C26 <-> PM-0x7bb48add7... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.19s apart)
+    K yes ask 0.0200 + P no  ask 0.984 | size 9 | gross -0.004 | fees K 0.00222 + P 0.00016 | net -0.00638 (below min_edge)
+  KXFEDDECISION-27MAR-C25 <-> PM-0x8139036a2... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.16s apart)
+    K yes ask 0.0600 + P no  ask 0.966 | size 18 | gross -0.026 | fees K 0.00444 + P 0.00033 | net -0.03077 (below min_edge)
+    K no  ask 0.9700 + P yes ask 0.036 | size 20 | gross -0.006 | fees K 0.00250 + P 0.00035 | net -0.00885 (below min_edge)
+  KXFEDDECISION-27MAR-H0 <-> PM-0x473aa7f3b... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.16s apart)
+    K yes ask 0.3900 + P no  ask 0.64 | size 20 | gross -0.030 | fees K 0.01700 + P 0.00230 | net -0.04930 (below min_edge)
+    K no  ask 0.6300 + P yes ask 0.37 | size 110 | gross +0.000 | fees K 0.01636 + P 0.00233 | net -0.01869 (below min_edge)
+  KXFEDDECISION-27MAR-H25 <-> PM-0xb1a831292... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.15s apart)
+    K yes ask 0.6000 + P no  ask 0.43 | size 46 | gross -0.030 | fees K 0.01696 + P 0.00245 | net -0.04941 (below min_edge)
+    K no  ask 0.4100 + P yes ask 0.59 | size 6 | gross +0.000 | fees K 0.01833 + P 0.00242 | net -0.02075 (below min_edge)
+  KXFEDDECISION-27MAR-H26 <-> PM-0x68c657018... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.15s apart)
+    K yes ask 0.0200 + P no  ask 0.992 | size 3533 | gross -0.012 | fees K 0.00137 + P 0.00008 | net -0.01345 (below min_edge)
+    K no  ask 0.9900 + P yes ask 0.009 | size 500 | gross +0.001 | fees K 0.00070 + P 0.00009 | net +0.00021 (below min_edge)
+  KXCPI-26DEC-T0.2 <-> PM-0x0240a34b4... poly_yes_equals=yes (Kalshi fee multiplier 1; books 0.15s apart)
+    K yes ask 0.0300 + P no  ask 0.986 | size 25 | gross -0.016 | fees K 0.00240 + P 0.00014 | net -0.01854 (below min_edge)
+    K no  ask 0.9800 + P yes ask 0.056 | size 6 | gross -0.036 | fees K 0.00167 + P 0.00053 | net -0.03820 (below min_edge)
+  KXCPIYOY-26DEC-T3.2 <-> PM-0x02bf693e6... poly_yes_equals=no (Kalshi fee multiplier 1; books 0.17s apart)
+    K yes ask 0.8400 + P yes ask 0.15 | size 100 | gross +0.010 | fees K 0.00950 + P 0.00128 | net -0.00078 (below min_edge)
+    K no  ask 0.1900 + P no  ask 0.88 | size 30 | gross -0.070 | fees K 0.01100 + P 0.00106 | net -0.08206 (below min_edge)
+
+[4] Polymarket WebSocket
+    connects=1 messages=15 invalid=0 books_via_ws=12/12 last_error=None
+    e.g. PM-0xfd0fb47da...: YES ask (Decimal('0.007'), Decimal('78381.67')), NO ask (Decimal('0.995'), Decimal('402113.89'))
+
+[5] Resolution lookup (settlement path)
+    gamma 3215008 'Will the Fed increase interest rates by 25 bps after the December 2026 meeting?': closed=True outcomePrices=["1", "0"] -> CLOB resolution 'yes'
+    Kalshi KXFEDDECISION-26DEC-H25: status=finalized result='yes'

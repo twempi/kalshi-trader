@@ -9,6 +9,7 @@ secrets/
 # Runtime data (databases, logs, exports)
 data/*
 !data/.gitkeep
+!data/smoke/
 *.db
 *.db-journal
 *.db-wal

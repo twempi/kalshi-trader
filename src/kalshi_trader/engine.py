@@ -4,6 +4,7 @@ Data flow::
 
     tennis discovery ─┐                       ┌─> WS orderbook subscriptions / REST polling
     generic discovery ┴─> tracked markets ────┤
+    poly_cross pairs ──> Polymarket books (public WS / REST) beside the Kalshi books
     score provider ──> TennisTracker (freshness, regression guard, pre-match prior, model)
     every second: ScanContext ──> TradingCore.run_cycle (strategies -> evaluator -> risk ->
                   allocator -> PaperBroker; shadow ledgers; market-making research sim)
@@ -25,6 +26,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+import httpx
+
 from kalshi_trader.api.auth import KalshiSigner
 from kalshi_trader.api.rest import KalshiRestClient
 from kalshi_trader.api.schemas import ExchangeStatus
@@ -40,6 +43,7 @@ from kalshi_trader.market_data.discovery import TennisDiscovery, TrackedMarket, 
 from kalshi_trader.market_data.feeds import MarketDataHub
 from kalshi_trader.market_data.generic import GenericDiscovery
 from kalshi_trader.market_data.orderbook import OrderBook
+from kalshi_trader.market_data.polymarket import PolymarketBooks, is_poly_ticker
 from kalshi_trader.market_data.prematch import pre_match_mid_from_candles
 from kalshi_trader.market_data.recorder import Recorder
 from kalshi_trader.models.calibration import calibrate
@@ -51,6 +55,7 @@ from kalshi_trader.models.estimator import (
 from kalshi_trader.strategies import ScanContext, build_strategies
 from kalshi_trader.strategies.base import RelatedGroup
 from kalshi_trader.strategies.market_making import MarketMakingSimulator
+from kalshi_trader.strategies.poly_cross import PolyCrossStrategy
 from kalshi_trader.strategies.stat_mispricing import match_stage
 from kalshi_trader.tennis.providers.base import ProviderResult, ScoreProvider
 from kalshi_trader.tennis.providers.kalshi_live import KalshiLiveDataProvider
@@ -165,6 +170,35 @@ class TradingEngine:
         )
         self.broker = self.core.broker
         self.risk = self.core.risk
+        # poly_cross: Polymarket books live in the hub next to Kalshi's (so evaluation, marks
+        # and equity see them) but their markets stay out of self.markets, which drives Kalshi
+        # polling, subscriptions and settlement.
+        self.poly: PolymarketBooks | None = None
+        self.poly_markets: dict[str, TrackedMarket] = {}
+        self.poly_conditions: dict[str, str] = {}  # poly ticker -> condition id
+        self.poly_discovery: GenericDiscovery | None = None
+        self._poly_kalshi: set[str] = set()
+        self._last_poly = 0.0
+        poly_strategy = next((x for x in self.strategies if isinstance(x, PolyCrossStrategy)), None)
+        if poly_strategy is not None:
+            self.poly = PolymarketBooks()
+            self.poly.track({p.poly_ticker: p.poly_yes_token for p in poly_strategy.pairs})
+            for p in poly_strategy.pairs:
+                self.poly_conditions[p.poly_ticker] = p.poly_condition_id
+                self.poly_markets[p.poly_ticker] = TrackedMarket(
+                    ticker=p.poly_ticker,
+                    event_ticker=p.poly_ticker,
+                    series_ticker="POLYMARKET",
+                    player_name="",
+                    competitor_id=None,
+                    status="active",
+                    title=p.poly_question,
+                    category="polymarket",
+                )
+                self.hub.books[p.poly_ticker] = self.poly.books[p.poly_ticker]
+            self._poly_kalshi = {p.kalshi_ticker for p in poly_strategy.pairs}
+            series = sorted({p.series for p in poly_strategy.pairs})
+            self.poly_discovery = GenericDiscovery(self.rest, self.repo, series)
         self.ws: KalshiWebSocketClient | None = None
         if self.signer is not None and settings.kalshi.use_websocket:
             self.ws = KalshiWebSocketClient(
@@ -192,6 +226,7 @@ class TradingEngine:
                 "recorder",
                 "strategies",
                 "settlement",
+                "polymarket",
             )
         }
         if self.ws is None:
@@ -203,6 +238,8 @@ class TradingEngine:
             )
         if self.provider is None:
             self.health["tennis_scores"].status = "disabled"
+        if self.poly is None:
+            self.health["polymarket"].status = "disabled"
         self._stop = asyncio.Event()
         self.hub.add_book_listener(self._on_book)
         self.hub.add_lifecycle_listener(self._on_lifecycle)
@@ -241,6 +278,14 @@ class TradingEngine:
         if self.ws is not None:
             ws = self.ws
             factories["kalshi_ws"] = lambda: ws.run(self._stop)
+        if self.poly is not None:
+            poly = self.poly
+            factories["polymarket_ws"] = lambda: poly.run(self._stop)
+            factories["polymarket"] = lambda: self._loop(
+                "polymarket",
+                self._poly_books_step,
+                s.strategies.poly_cross.poly_rest_poll_interval_s,
+            )
         return factories
 
     async def run(self, install_signal_handlers: bool = True) -> None:
@@ -304,6 +349,8 @@ class TradingEngine:
             self._persist_health()
             self.repo.record_event("info", "engine", "engine stopped cleanly")
         await self.rest.close()
+        if self.poly is not None:
+            await self.poly.close()
         log.info("engine_stopped")
 
     async def _loop(self, name: str, step: Any, interval: float) -> None:
@@ -365,6 +412,22 @@ class TradingEngine:
                 if market.category == "generic" and ticker not in generic.markets:
                     market.in_open_list = False
             self.groups = generic.groups
+        if self.poly_discovery is not None and (
+            now - self._last_poly >= self.settings.strategies.poly_cross.refresh_interval_s
+        ):
+            found = await self.poly_discovery.refresh()
+            self._last_poly = now
+            for ticker, market in found.markets.items():
+                if ticker not in self._poly_kalshi:
+                    continue
+                market.category = "poly_cross"
+                existing = self.markets.get(ticker)
+                if existing is None:
+                    self.markets[ticker] = market
+                else:
+                    existing.status = market.status
+                    existing.fee_multiplier = market.fee_multiplier
+                    existing.in_open_list = True
         if self.ws is not None:
             wanted = [t for t, m in self.markets.items() if m.status in ("active", "inactive")]
             await self.ws.set_markets("orderbook_delta", wanted)
@@ -414,6 +477,25 @@ class TradingEngine:
             for ticker, orderbook in books.items():
                 self.hub.apply_rest_snapshot(ticker, orderbook, received)
         self.health["kalshi_rest"].ok(polled=len(tickers), **self.rest.health.snapshot())
+
+    async def _poly_books_step(self) -> None:
+        """REST refresh for Polymarket books the socket has not updated recently (socket down,
+        or a quiet market whose book would otherwise look stale)."""
+        assert self.poly is not None
+        now = time.time()
+        max_age = self.settings.strategies.poly_cross.poly_rest_poll_interval_s
+        due = [
+            t
+            for t, b in self.poly.books.items()
+            if self.poly_markets[t].status == "active"
+            and (not b.valid or (b.age_s(now) or 0.0) >= max_age)
+        ]
+        polled = await self.poly.poll_rest(due) if due else 0
+        self.health["polymarket"].ok(
+            polled=polled,
+            invalid_messages=self.poly.invalid_messages,
+            **self.poly.health.snapshot(),
+        )
 
     def _on_book(self, ticker: str, book: OrderBook) -> None:
         market = self.markets.get(ticker)
@@ -561,6 +643,9 @@ class TradingEngine:
         # An early sale releases exposure, but its final outcome is still needed to
         # compare that sale with holding the same purchase. Closed trades stay closed.
         due.extend(self.repo.unresolved_exit_markets())
+        poly_open = sorted(t for t in open_markets if is_poly_ticker(t))
+        due = [t for t in due if not is_poly_ticker(t)]
+        settled_poly = await self._settle_poly(poly_open, now)
         if not due:
             self.health["settlement"].ok(open_markets=len(open_markets), checked=0)
             return
@@ -604,8 +689,39 @@ class TradingEngine:
         self.repo.upsert_markets(rows)
         self._drop_finished(now)
         self.health["settlement"].ok(
-            open_markets=len(open_markets), checked=len(fetched), settled_positions=settled
+            open_markets=len(open_markets),
+            checked=len(fetched),
+            settled_positions=settled + settled_poly,
         )
+
+    async def _settle_poly(self, tickers: list[str], now: float) -> int:
+        """Settle open Polymarket legs from Polymarket's own resolution (never inferred from
+        the paired Kalshi market: the venues can resolve differently)."""
+        settled = 0
+        for ticker in tickers:
+            market = self.poly_markets.get(ticker)
+            condition = self.poly_conditions.get(ticker) or ticker.removeprefix("PM-")
+            if self.poly is None or (market and now - market.last_status_check < 25):
+                continue
+            if market is not None:
+                market.last_status_check = now
+            try:
+                result = await self.poly.resolution(condition)
+            except (httpx.HTTPError, ValueError) as exc:  # retried next pass, never pauses
+                log.warning("poly_resolution_failed", ticker=ticker, error=str(exc)[:200])
+                continue
+            if result is None:
+                continue
+            if market is not None:
+                market.status, market.result = "finalized", result
+            trades = self.core.settle(ticker, result, None, now)
+            settled += len(trades)
+            self.repo.record_event(
+                "info",
+                "paper",
+                f"settled {ticker} from Polymarket: result={result} ({len(trades)} position(s))",
+            )
+        return settled
 
     def _drop_finished(self, now: float) -> None:
         for ticker, finalized in list(self._finalized_at.items()):
@@ -645,11 +761,11 @@ class TradingEngine:
             )
         return ScanContext(
             now=now,
-            markets=self.markets,
+            markets={**self.markets, **self.poly_markets} if self.poly_markets else self.markets,
             books=books,
             matches=matches,
             groups=list(self.groups.values()),
-            exchange_active=self._trading_active,
+            exchange_active=lambda m: m.category == "polymarket" or self._trading_active(m),
         )
 
     async def _evaluate_step(self) -> None:
