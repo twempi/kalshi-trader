@@ -885,6 +885,51 @@ None is required. Scraping sites in breach of their terms is deliberately not do
 
 ## Results to date
 
+**BTC settlement-average replay 2026-12-21 (research only, not validated):** `KXBTC15M`,
+472 markets opened Dec 17–21 UTC. Average Coinbase and Kraken BTC/USD last trades sampled
+each second for the first half of the final minute, then project the last prices flat for
+the remaining 30 seconds. This proxies CF Benchmarks' BRTI, not an exact reconstruction.
+Use empirical dollar errors against Kalshi's final values (one extra observation per side
+to avoid certainty). Calibrate Dec 17 → test Dec 18–19, separately Dec 20 → test Dec 21.
+184 calibration and 280 test markets; eight skipped for missing Coinbase data. Both the
+model and the last pre-decision Kalshi trade predicted 276/280 directions correctly.
+
+Choose the side with the largest positive edge after rounded taker fees at its last taker
+price in the preceding 3 seconds. Proxy a 10-contract entry by the first same-side trade
+of at least that size after the delay and before 5 seconds, only if still favourable.
+Hold to settlement. These are alternative simulations, not additive or verified fills.
+
+| Delay | Fills | Wins | Fees | Net P&L | Calibration-null p |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 s | 276 | 16 | $4.52 | +$27.63 | 0.061 |
+| 1 s | 271 | 13 | $4.18 | +$15.57 | 0.176 |
+| 2 s | 265 | 11 | $4.01 | +$23.65 | 0.075 |
+
+At 2 s, daily net +$16.08 / −$5.55 / +$13.12. Market-bootstrap 95% CI per 10-contract
+trade −$0.031 to +$0.230. Smoothing put a roughly 1% floor on longshots: 213 entries at
+0.1¢ all lost. Only three test days; historical prints cannot establish executable depth.
+Keep outside the bot. Replay each downloaded `btc15-dec17-19-2026.json.gz` and
+`btc15-dec20-21-2026.json.gz` separately with
+`nix develop -c uv run python -m kalshi_trader.research.btc_settlement <file>`.
+Append `--observe` before the final minute to stream both venues and check the current
+market's displayed asks once. This prints a signal only, without writing to any ledger.
+
+**15-minute crypto retest 2026-12-21 (offline, no settings changed):** 9,960 settled Kalshi
+markets opened Dec 1–21 UTC (1,992 each BTC, ETH, SOL, XRP, DOGE). Buy 10 contracts at the
+one-minute candle's closing ask, hold to settlement, 7% quadratic taker fee, debit rounded
+up to cents. Skip ties and missing or invalid two-sided quotes. Across 50 rules (coin ×
+favourite/underdog × 14/10/5/2/1 minutes left), the Dec 1–14 winner, DOGE underdogs with
+14 minutes left, went from +2.48¢ to −4.26¢ per contract on Dec 15–21. Only two rules
+were positive in both periods; both lost with one tick worse execution (full sample).
+
+| Underdog entry | Trades | Dec 1–14 | Dec 15–21 | Full sample, 95% day bootstrap CI | One tick worse |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SOL, 2 min left | 1,734 | +0.32¢ | +0.34¢ | +0.32¢ [−0.99, +1.60] | −0.11¢ |
+| ETH, 1 min left | 977 | +0.32¢ | +0.24¢ | +0.30¢ [−0.99, +1.56] | −0.04¢ |
+
+These are retrospective picks, not validated signals. Candle quotes give no fill depth or
+latency guarantee. No strategy added.
+
 **Forward paper trading on the server (trades settled 2026-11-02 10:23 → 2026-11-04 03:15 UTC, ~41 h):**
 
 | Ledger | Trades | P&L | Notes |
